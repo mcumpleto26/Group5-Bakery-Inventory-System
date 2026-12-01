@@ -17,20 +17,25 @@ public class InventoryApp {
         do {
             printMenu();
             choice = readInt("Choose an option: ");
-            switch (choice) {
-                case 1: addProduct(); break;
-                case 2: viewAllProducts(); break;
-                case 3: searchProduct(); break;
-                case 4: updateProduct(); break;
-                case 5: deleteProduct(); break;
-                case 6: System.out.println("Stock in: coming soon"); break;
-                case 7: System.out.println("Stock out: coming soon"); break;
-                case 8: System.out.println("Low stock: coming soon"); break;
-                case 9: System.out.println("Sort: coming soon"); break;
-                case 10: System.out.println("Summary: coming soon"); break;
-                case 11: System.out.println("History: coming soon"); break;
-                case 0: System.out.println("Goodbye!"); break;
-                default: System.out.println("Choose a number from 0 to 11."); break;
+            try {
+                switch (choice) {
+                    case 1: addProduct(); break;
+                    case 2: viewAllProducts(); break;
+                    case 3: searchProduct(); break;
+                    case 4: updateProduct(); break;
+                    case 5: deleteProduct(); break;
+                    case 6: stockIn(); break;
+                    case 7: stockOut(); break;
+                    case 8: showLowStock(); break;
+                    case 9: sortProducts(); break;
+                    case 10: showSummary(); break;
+                    case 11: showHistory(); break;
+                    case 0: System.out.println("Goodbye!"); break;
+                    default: System.out.println("Choose a number from 0 to 11."); break;
+                }
+            } catch (IllegalArgumentException e) {
+                // Product throws this for bad values, such as removing too much stock
+                System.out.println("Error: " + e.getMessage());
             }
         } while (choice != 0);
     }
@@ -175,18 +180,32 @@ public class InventoryApp {
         }
     }
 
-    // Menu option 3: finds products whose name contains the keyword
+    // Menu option 3: search by exact ID or by part of the name
     private void searchProduct() {
-        String keyword = readNonEmpty("Enter part of the product name: ");
-        ArrayList<Product> results = inventory.searchByName(keyword);
-        if (results.isEmpty()) {
-            System.out.println("No products found for \"" + keyword + "\".");
-            return;
-        }
-        System.out.println(results.size() + " product(s) found:");
-        printHeader();
-        for (Product p : results) {
+        System.out.println("1. Search by ID");
+        System.out.println("2. Search by name");
+        int choice = readInt("Choose: ");
+        if (choice == 1) {
+            Product p = inventory.findById(readNonEmpty("Enter ID: "));
+            if (p == null) {
+                System.out.println("No product found with that ID.");
+                return;
+            }
+            printHeader();
             printRow(p);
+        } else if (choice == 2) {
+            ArrayList<Product> matches =
+                    inventory.searchByName(readNonEmpty("Enter name or part of a name: "));
+            if (matches.isEmpty()) {
+                System.out.println("No product matches that name.");
+                return;
+            }
+            printHeader();
+            for (Product p : matches) {
+                printRow(p);
+            }
+        } else {
+            System.out.println("Choose 1 or 2.");
         }
     }
 
@@ -256,6 +275,95 @@ public class InventoryApp {
             System.out.println("Product deleted.");
         } else {
             System.out.println("Delete cancelled.");
+        }
+    }
+
+    // Menu option 6: adds stock to an existing product
+    private void stockIn() {
+        String id = readNonEmpty("Enter product ID: ");
+        Product p = inventory.findById(id);
+        if (p == null) {
+            System.out.println("No product found with that ID.");
+            return;
+        }
+        int qty = readInt("Quantity to add: ");
+        inventory.stockIn(id, qty);
+        System.out.println("Stock updated. New quantity: " + p.getQuantity());
+    }
+
+    // Menu option 7: removes stock and warns when it falls to the reorder level
+    private void stockOut() {
+        String id = readNonEmpty("Enter product ID: ");
+        Product p = inventory.findById(id);
+        if (p == null) {
+            System.out.println("No product found with that ID.");
+            return;
+        }
+        int qty = readInt("Quantity to remove: ");
+        inventory.stockOut(id, qty);
+        System.out.println("Stock updated. New quantity: " + p.getQuantity());
+        if (inventory.isLowStock(id)) {
+            System.out.println("WARNING: " + p.getName()
+                    + " is at or below its reorder level (" + p.getReorderLevel() + ").");
+        }
+    }
+
+    // Menu option 8: lists every product at or below its reorder level
+    private void showLowStock() {
+        InventoryReport report = new InventoryReport(inventory.getProducts());
+        ArrayList<Product> low = report.getLowStockProducts();
+        if (low.isEmpty()) {
+            System.out.println("No products are low on stock.");
+            return;
+        }
+        printHeader();
+        for (Product p : low) {
+            printRow(p);
+        }
+    }
+
+    // Menu option 9: shows a sorted copy; the stored order does not change
+    private void sortProducts() {
+        System.out.println("1. Name");
+        System.out.println("2. Price");
+        System.out.println("3. Quantity");
+        int fieldChoice = readInt("Sort by: ");
+        String field;
+        if (fieldChoice == 1) {
+            field = "name";
+        } else if (fieldChoice == 2) {
+            field = "price";
+        } else if (fieldChoice == 3) {
+            field = "quantity";
+        } else {
+            System.out.println("Choose 1, 2, or 3.");
+            return;
+        }
+        boolean ascending = readYesNo("Ascending? (Y = ascending, N = descending): ");
+        InventoryReport report = new InventoryReport(inventory.getProducts());
+        printHeader();
+        for (Product p : report.sortBy(field, ascending)) {
+            printRow(p);
+        }
+    }
+
+    // Menu option 10: prints the summary report
+    private void showSummary() {
+        InventoryReport report = new InventoryReport(inventory.getProducts());
+        System.out.println(report.buildSummary());
+    }
+
+    // Menu option 11: prints every stock movement in order
+    private void showHistory() {
+        ArrayList<StockTransaction> history = inventory.getTransactions();
+        if (history.isEmpty()) {
+            System.out.println("No transactions yet.");
+            return;
+        }
+        System.out.printf("%-6s %-10s %-8s %8s%n", "No.", "Type", "Product", "Qty");
+        for (StockTransaction t : history) {
+            System.out.printf("%-6d %-10s %-8s %8d%n",
+                    t.getSequenceNo(), t.getType(), t.getProductId(), t.getQuantity());
         }
     }
 }
