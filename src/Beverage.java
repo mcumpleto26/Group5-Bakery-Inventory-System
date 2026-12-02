@@ -29,4 +29,7 @@ public class Beverage extends Product {
 public void updateCategoryDetail(String value) {
 setSizeMl(Integer.parseInt(value.trim()));
 }
+
+@Override public String getDetailCsvValue() { return
+String.valueOf(sizeMl); }
 }

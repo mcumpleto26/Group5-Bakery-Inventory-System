@@ -1,4 +1,4 @@
-public abstract class Product {
+  public abstract class Product implements CsvExportable {
     private String id;
     private String name;
     private double unitPrice;
@@ -101,4 +101,18 @@ public abstract class Product {
     public abstract String getCategoryDetails();
     public abstract String getDetailPrompt();
     public abstract void updateCategoryDetail(String value);
+
+public abstract String getDetailCsvValue();
+@Override
+public String toCsvRow() {
+    return escapeCsv(getCategory()) + "," + escapeCsv(id) + ","
+            + escapeCsv(name) + "," + unitPrice + "," + quantity + ","
+            + reorderLevel + "," + escapeCsv(getDetailCsvValue());
+}
+protected static String escapeCsv(String value) {
+    if (value == null) return "";
+    return "\"" + value.replace("\"", "\"\"") + "\"";
+}
+
+
 }

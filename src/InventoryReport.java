@@ -1,6 +1,8 @@
 import java.util.ArrayList;
 import java.util.HashMap; 
-
+import java.io.FileWriter;
+import  java.io.IOException;
+import java.io.PrintWriter;
 // Generates inventory totals, low-stock lists, sorted lists, and summary reports.
 public class InventoryReport {
 // Stores the products included in the report.
@@ -103,4 +105,10 @@ public String buildSummary() {
     return sb.toString();
 }
 
+
+public void exportSummaryToFile(String fileName) throws IOException {
+    try (PrintWriter pw = new PrintWriter(new FileWriter(fileName))) {
+        pw.print(buildSummary());
+    }
+}
 }

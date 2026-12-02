@@ -1,4 +1,4 @@
-public class StockTransaction {
+ public class StockTransaction implements CsvExportable {
 private int sequenceNo;
 private String type;
 private String productId;
@@ -15,5 +15,11 @@ public int getSequenceNo() { return sequenceNo; }
 public String getType() { return type; }
 public String getProductId() { return productId; }
 public int getQuantity() { return quantity; }
+
+@Override
+public String toCsvRow() {
+    return sequenceNo + ",\"" + type.replace("\"", "\"\"") + "\",\""
+            + productId.replace("\"", "\"\"") + "\"," + quantity;
+}
 
 }
