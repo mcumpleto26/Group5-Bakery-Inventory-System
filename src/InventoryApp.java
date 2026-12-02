@@ -115,8 +115,17 @@ public class InventoryApp {
 
     private void printRow(Product p) {
         System.out.printf("%-8s %-20s %-12s %10.2f %6d %s%n",
-                p.getId(), p.getName(), p.getCategory(),
-                p.getUnitPrice(), p.getQuantity(), p.getCategoryDetails());
+                truncate(p.getId(), 8), truncate(p.getName(), 20),
+                truncate(p.getCategory(), 12), p.getUnitPrice(),
+                p.getQuantity(), p.getCategoryDetails());
+    }
+
+    // Keeps long text from pushing the other columns out of line
+    private String truncate(String text, int max) {
+        if (text.length() <= max) {
+            return text;
+        }
+        return text.substring(0, max - 3) + "...";
     }
 
     // Menu option 2: shows every product in a table

@@ -29,4 +29,7 @@ public class BakedGood extends Product {
 public void updateCategoryDetail(String value) {
 setShelfLifeDays(Integer.parseInt(value.trim()));
 }
+
+ @Override public String getDetailCsvValue() { return
+String.valueOf(shelfLifeDays); }
 }

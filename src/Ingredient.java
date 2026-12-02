@@ -33,4 +33,6 @@ public class Ingredient extends Product {
     public void updateCategoryDetail(String value) {
         setUnit(value);
     }
+
+     @Override public String getDetailCsvValue() { return unit; }
 }
