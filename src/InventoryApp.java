@@ -1,3 +1,4 @@
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Scanner;
 
@@ -5,6 +6,8 @@ import java.util.Scanner;
 public class InventoryApp {
     private Scanner scanner = new Scanner(System.in);
     private Inventory inventory = new Inventory();
+    private static final String PRODUCTS_FILE = "products_data.csv";
+    private static final String TRANSACTIONS_FILE = "transactions_data.csv";
 
     public static void main(String[] args) {
         InventoryApp app = new InventoryApp();
@@ -12,32 +15,60 @@ public class InventoryApp {
     }
 
     private void run() {
-        inventory.loadSampleData();
+        loadData();
         int choice;
         do {
             printMenu();
             choice = readInt("Choose an option: ");
             try {
-                switch (choice) {
-                    case 1: addProduct(); break;
-                    case 2: viewAllProducts(); break;
-                    case 3: searchProduct(); break;
-                    case 4: updateProduct(); break;
-                    case 5: deleteProduct(); break;
-                    case 6: stockIn(); break;
-                    case 7: stockOut(); break;
-                    case 8: showLowStock(); break;
-                    case 9: sortProducts(); break;
-                    case 10: showSummary(); break;
-                    case 11: showHistory(); break;
-                    case 0: System.out.println("Goodbye!"); break;
-                    default: System.out.println("Choose a number from 0 to 11."); break;
-                }
+                handleChoice(choice);
             } catch (IllegalArgumentException e) {
-                // Product throws this for bad values, such as removing too much stock
+                // Product throws this for bad values, such as a negative price
                 System.out.println("Error: " + e.getMessage());
             }
         } while (choice != 0);
+    }
+
+    // Bonus: loads the saved CSV files, or the sample data if they are missing
+    private void loadData() {
+        try {
+            if (!inventory.loadFromFiles(PRODUCTS_FILE, TRANSACTIONS_FILE)) {
+                inventory.loadSampleData();
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            System.out.println("Load warning: " + e.getMessage() + ". Loading sample data.");
+            inventory.loadSampleData();
+        }
+    }
+
+    // Bonus: saves products and transactions to CSV files when the program exits
+    private void saveData() {
+        try {
+            inventory.saveToFiles(PRODUCTS_FILE, TRANSACTIONS_FILE);
+            System.out.println("Data saved.");
+        } catch (IOException e) {
+            System.out.println("Save failed: " + e.getMessage());
+        }
+    }
+
+    private void handleChoice(int choice) {
+        switch (choice) {
+            case 1: addProduct(); break;
+            case 2: viewAllProducts(); break;
+            case 3: searchProduct(); break;
+            case 4: updateProduct(); break;
+            case 5: deleteProduct(); break;
+            case 6: stockIn(); break;
+            case 7: stockOut(); break;
+            case 8: showLowStock(); break;
+            case 9: sortProducts(); break;
+            case 10: showSummary(); break;
+            case 11: showHistory(); break;
+            case 12: undoLastTransaction(); break;
+            case 13: exportSummaryReport(); break;
+            case 0: saveData(); System.out.println("Goodbye!"); break;
+            default: System.out.println("Choose a number from 0 to 13."); break;
+        }
     }
 
     private void printMenu() {
@@ -54,6 +85,8 @@ public class InventoryApp {
         System.out.println("9. Sort products");
         System.out.println("10. Summary report");
         System.out.println("11. Transaction history");
+        System.out.println("12. Undo last stock transaction");
+        System.out.println("13. Export summary report");
         System.out.println("0. Exit");
     }
 
@@ -157,10 +190,6 @@ public class InventoryApp {
         }
 
         String id = readNonEmpty("Enter ID: ");
-        if (inventory.findById(id) != null) {
-            System.out.println("A product with ID " + id + " already exists.");
-            return;
-        }
         String name = readNonEmpty("Enter name: ");
         double price = readDouble("Enter unit price: ");
         int quantity = readInt("Enter starting quantity: ");
@@ -179,11 +208,10 @@ public class InventoryApp {
                 p = new Ingredient(id, name, price, quantity, reorderLevel, unit);
             }
 
-            if (inventory.addProduct(p)) {
-                System.out.println("Product added successfully.");
-            } else {
-                System.out.println("Could not add the product.");
-            }
+            inventory.addProductChecked(p);
+            System.out.println("Product added successfully.");
+        } catch (DuplicateProductIdException e) {
+            System.out.println("Could not add product: " + e.getMessage());
         } catch (IllegalArgumentException e) {
             System.out.println("Could not add product: " + e.getMessage());
         }
@@ -309,7 +337,12 @@ public class InventoryApp {
             return;
         }
         int qty = readInt("Quantity to remove: ");
-        inventory.stockOut(id, qty);
+        try {
+            inventory.stockOutChecked(id, qty);
+        } catch (InsufficientStockException e) {
+            System.out.println("Stock out failed: " + e.getMessage());
+            return;
+        }
         System.out.println("Stock updated. New quantity: " + p.getQuantity());
         if (inventory.isLowStock(id)) {
             System.out.println("WARNING: " + p.getName()
@@ -353,6 +386,26 @@ public class InventoryApp {
         printHeader();
         for (Product p : report.sortBy(field, ascending)) {
             printRow(p);
+        }
+    }
+
+    // Menu option 12 (bonus): reverses the most recent stock in or stock out
+    private void undoLastTransaction() {
+        try {
+            System.out.println(inventory.undoLastStockMovement());
+        } catch (InsufficientStockException | IllegalStateException e) {
+            System.out.println("Undo failed: " + e.getMessage());
+        }
+    }
+
+    // Menu option 13 (bonus): writes the summary report to summary_report.txt
+    private void exportSummaryReport() {
+        try {
+            InventoryReport report = new InventoryReport(inventory.getProducts());
+            report.exportSummaryToFile("summary_report.txt");
+            System.out.println("Summary report exported to summary_report.txt.");
+        } catch (IOException e) {
+            System.out.println("Export failed: " + e.getMessage());
         }
     }
 
